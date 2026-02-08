@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>診所看診進度</title>
+    <style>
+        /* --- 基礎設定 --- */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", sans-serif;
+            background-color: #eef2f5;
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            overscroll-behavior: none; 
+        }
+
+        .card {
+            background: white;
+            width: 100%;
+            max-width: 450px;
+            border-radius: 24px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+            overflow: hidden;
+            text-align: center;
+            position: relative;
+            margin-bottom: 20px;
+            padding-bottom: 20px;
+        }
+
+        /* --- 頂部狀態區 --- */
+        .header {
+            background: linear-gradient(135deg, #0061ff 0%, #60efff 100%);
+            color: white;
+            padding: 25px 20px;
+        }
+
+        .clinic-name { font-size: 1.6rem; font-weight: bold; margin-bottom: 10px; }
+        .status-badge {
+            background: rgba(255, 255, 255, 0.25);
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 1rem;
+            font-weight: bold;
+        }
+
+        /* --- 主要號碼顯示區 --- */
+        .main-content { padding: 30px 20px 10px 20px; }
+        .label { color: #8898aa; font-size: 1rem; margin-bottom: 5px; }
+        
+        .current-number {
+            font-size: 8rem;
+            font-weight: 800;
+            color: #32325d;
+            line-height: 1;
+            margin: 10px 0 20px 0;
+        }
+
+        /* --- 簡化後的資訊區 --- */
+        .info-single {
+            border-top: 1px solid #f0f0f0;
+            padding-top: 20px;
+            margin-bottom: 20px;
+        }
+        .info-item h3 { margin: 0; font-size: 1.5rem; color: #555; }
+
+        /* --- 長輩友善計算機 --- */
+        .calculator-section {
+            background-color: #fff8e1;
+            border: 2px solid #ffe082;
+            border-radius: 15px;
+            padding: 20px;
+            margin: 0 20px 25px 20px;
+        }
+        .calc-title { font-size: 1.2rem; color: #ff6f00; font-weight: bold; margin-bottom: 10px; }
+        .input-group { display: flex; align-items: center; justify-content: center; gap: 10px; }
+        
+        /* 計算機的輸入框 */
+        #myNumber {
+            width: 100px; height: 50px; font-size: 1.8rem; text-align: center;
+            border: 2px solid #ccc; border-radius: 10px; outline: none;
+        }
+        #myNumber:focus { border-color: #ff6f00; }
+        
+        .calc-result { margin-top: 15px; font-size: 1.3rem; font-weight: bold; color: #5a5a5a; min-height: 1.5em; }
+        .time-highlight { color: #d32f2f; font-size: 1.6rem; }
+
+        /* --- 底部遊戲按鈕 --- */
+        .game-trigger-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 50px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            margin-bottom: 20px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: transform 0.1s;
+        }
+        .game-trigger-btn:active { transform: scale(0.95); }
+
+        /* --- 底部 --- */
+        .footer {
+            background: #fcfcfc; padding: 15px; font-size: 0.9rem; color: #adb5bd; border-top: 1px solid #f0f0f0;
+        }
+        .connection-status {
+            position: absolute; top: 15px; right: 15px; width: 12px; height: 12px;
+            border-radius: 50%; background-color: #ddd;
+        }
+        .status-ok { background-color: #2dce89; box-shadow: 0 0 8px #2dce89; }
+        .status-err { background-color: #f5365c; }
+
+        /* --- 🧩 數獨遊戲樣式 (修復版) --- */
+        .game-modal {
+            display: none;
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.98);
+            z-index: 9999;
+            flex-direction: column; align-items: center; justify-content: center;
+        }
+
+        .sudoku-container {
+            width: 340px; height: 340px;
+            background: #000; /* 邊框顏色 */
+            border: 2px solid #000;
+            display: grid;
+            grid-template-columns: repeat(9, 1fr);
+            gap: 1px; /* 格子之間的縫隙，形成邊框 */
+            margin-bottom: 20px;
+        }
+
+        .sudoku-cell {
+            background: white;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; font-weight: bold;
+            color: #333;
+            position: relative;
+            padding: 0; /* 確保沒間距 */
+            overflow: hidden; /* 防止輸入框溢出 */
+        }
+
+        /* ★★★ 關鍵修復：強制重置輸入框樣式 ★★★ */
+        .sudoku-input {
+            width: 100%; 
+            height: 100%; 
+            border: none !important; 
+            outline: none !important;
+            text-align: center;
+            font-size: 1.2rem; 
+            color: #0061ff; 
+            font-weight: bold;
+            padding: 0; 
+            margin: 0;
+            background: transparent !important;
+            border-radius: 0 !important; /* 去除圓角 */
+            -webkit-appearance: none !important; /* 去除 iOS 預設樣式 */
+            appearance: none !important;
+            box-shadow: none !important; /* 去除陰影 */
+        }
+        
+        .sudoku-input:focus {
+            background-color: #e3f2fd !important; /* 點選時微亮 */
+        }
+        
+        /* 題目數字 */
+        .fixed-num { background-color: #f0f0f0; color: #333; cursor: default; }
+        
+        /* 數獨粗線條 (宮格) */
+        /* 使用 nth-child 選擇器來模擬 3x3 的粗線 */
+        .sudoku-cell:nth-child(3n) { border-right: 1px solid #000; }
+        .sudoku-cell:nth-child(9n) { border-right: none; } /* 最右邊不要線 */
+        
+        /* 由於 gap 已經有 1px，我們用 JS 輔助加下粗線 */
+        .border-bottom-thick { border-bottom: 1px solid #000 !important; }
+
+        .game-controls { display: flex; gap: 10px; }
+        .game-btn {
+            padding: 10px 20px; border: none; border-radius: 50px;
+            font-size: 1rem; cursor: pointer; color: white;
+        }
+        .btn-new { background: #0061ff; }
+        .btn-close { background: #ff4757; }
+        .btn-check { background: #2dce89; }
+
+        /* 去除 input number 的上下箭頭 */
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <div class="connection-status" id="connStatus"></div>
+
+        <div class="header">
+            <div class="clinic-name" id="clinicName">載入中...</div>
+            <div class="status-badge" id="status">---</div>
+        </div>
+
+        <div class="main-content">
+            <div>
+                <div class="label">目前叫號</div>
+                <div class="current-number" id="currentNumber">--</div>
+            </div>
+
+            <div class="info-single">
+                <div class="label">最後更新時間</div>
+                <h3 id="lastUpdate">--:--</h3>
+            </div>
+        </div>
+
+        <!-- 我是幾號計算機 -->
+        <div class="calculator-section">
+            <div class="calc-title">📝 我是幾號？(自動算時間)</div>
+            <div class="input-group">
+                <span style="font-size:1.2rem;">我是</span>
+                <input type="number" id="myNumber" placeholder="?" inputmode="numeric" oninput="calculateWait()">
+                <span style="font-size:1.2rem;">號</span>
+            </div>
+            <div class="calc-result" id="calcResult">
+                輸入您的號碼<br>幫您預估時間
+            </div>
+        </div>
+
+        <!-- 底部顯眼的數獨按鈕 -->
+        <button class="game-trigger-btn" onclick="openSudoku()">
+            🧩
+        </button>
+
+        <div class="footer">
+            每 20 秒自動更新診號
+        </div>
+    </div>
+
+    <!-- 🧩 數獨遊戲視窗 -->
+    <div class="game-modal" id="sudokuModal">
+        <h2 style="color:#333; margin-bottom:10px;">休閒數獨</h2>
+        <div class="sudoku-container" id="sudokuBoard">
+            <!-- JS 會自動產生 81 個格子 -->
+        </div>
+        
+        <div class="game-controls">
+            <button class="game-btn btn-new" onclick="newGame()">新局</button>
+            <button class="game-btn btn-check" onclick="checkSudoku()">檢查</button>
+            <button class="game-btn btn-close" onclick="closeSudoku()">關閉</button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================
+        const API_URL = "https://script.google.com/macros/s/AKfycbzuUZi7GI4v3b7zYXvtytod0LvYVwQF9lCMWnOTKPeDcbLB1X0Wao_KiFUIl-B6qGolwA/exec";
+        // =========================================================
+
+        const MINUTES_PER_PERSON = 5;
+        let currentClinicNumber = 0;
+
+        const el = {
+            name: document.getElementById('clinicName'),
+            status: document.getElementById('status'),
+            number: document.getElementById('currentNumber'),
+            update: document.getElementById('lastUpdate'),
+            conn: document.getElementById('connStatus'),
+            myInput: document.getElementById('myNumber'),
+            calcRes: document.getElementById('calcResult')
+        };
+
+        async function updateData() {
+            try {
+                const timestamp = new Date().getTime();
+                const response = await fetch(API_URL + "?t=" + timestamp);
+                if (!response.ok) throw new Error("Network error");
+                
+                const data = await response.json();
+                currentClinicNumber = parseInt(data.currentNumber);
+
+                el.name.innerText = data.clinicName;
+                el.status.innerText = data.status;
+                el.number.innerText = data.currentNumber;
+                el.update.innerText = data.lastUpdate;
+                el.conn.className = "connection-status status-ok";
+
+                calculateWait();
+            } catch (error) {
+                console.error("更新失敗:", error);
+                el.conn.className = "connection-status status-err";
+            }
+        }
+
+        function calculateWait() {
+            const myNum = parseInt(el.myInput.value);
+            if (isNaN(myNum) || currentClinicNumber === 0) {
+                el.calcRes.innerHTML = "輸入您的號碼<br>幫您預估時間";
+                return;
+            }
+            const diff = myNum - currentClinicNumber;
+            if (diff < 0) {
+                el.calcRes.innerHTML = "您的號碼<span class='time-highlight'>已過號</span><br>請洽櫃台人員";
+            } else if (diff === 0) {
+                el.calcRes.innerHTML = "就是<span class='time-highlight'>現在</span>！<br>請準備看診";
+            } else {
+                const waitTime = diff * MINUTES_PER_PERSON;
+                el.calcRes.innerHTML = `前面還有 ${diff} 人<br>預計等候 <span class='time-highlight'>${waitTime}</span> 分鐘`;
+            }
+        }
+
+        // --- 🧩 數獨邏輯 ---
+        const board = document.getElementById('sudokuBoard');
+        let solution = [];
+        let puzzle = [];
+
+        function openSudoku() {
+            document.getElementById('sudokuModal').style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+            if(board.children.length === 0) newGame();
+        }
+
+        function closeSudoku() {
+            document.getElementById('sudokuModal').style.display = 'none';
+            document.body.style.overflow = 'auto';
+        }
+
+        function newGame() {
+            generateSudoku();
+            renderBoard();
+        }
+
+        function renderBoard() {
+            board.innerHTML = '';
+            for(let i=0; i<81; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'sudoku-cell';
+                
+                // 加粗底線 (針對 3x3 區域)
+                const row = Math.floor(i / 9);
+                if (row === 2 || row === 5) cell.classList.add('border-bottom-thick');
+
+                const val = puzzle[i];
+                if(val !== 0) {
+                    cell.classList.add('fixed-num');
+                    cell.innerText = val;
+                } else {
+                    const input = document.createElement('input');
+                    input.type = 'number'; // 改回 number 以支援手機鍵盤
+                    input.className = 'sudoku-input';
+                    input.inputMode = 'numeric';
+                    
+                    // ★★★ 新增：防止瀏覽器自動校正與樣式干擾 ★★★
+                    input.setAttribute('autocomplete', 'off');
+                    input.setAttribute('autocorrect', 'off');
+                    input.setAttribute('spellcheck', 'false');
+                    
+                    input.oninput = function() {
+                        if (this.value.length > 1) this.value = this.value.slice(-1);
+                        this.style.color = '#0061ff';
+                    };
+                    cell.appendChild(input);
+                }
+                board.appendChild(cell);
+            }
+        }
+
+        function checkSudoku() {
+            const cells = document.querySelectorAll('.sudoku-cell');
+            let isFull = true;
+            let isCorrect = true;
+
+            cells.forEach((cell, index) => {
+                if(cell.classList.contains('fixed-num')) return;
+
+                const input = cell.querySelector('input');
+                const userVal = parseInt(input.value);
+                const ans = solution[index];
+
+                if(!userVal) {
+                    isFull = false;
+                    return;
+                }
+
+                if(userVal !== ans) {
+                    input.style.color = 'red';
+                    isCorrect = false;
+                } else {
+                    input.style.color = '#0061ff';
+                }
+            });
+
+            if(isFull && isCorrect) {
+                alert("恭喜！挑戰成功！🎉");
+            } else if (!isFull) {
+                alert("還有格子沒填完喔！");
+            }
+        }
+
+        // --- 數獨生成 (Backtracking) ---
+        function generateSudoku() {
+            let grid = Array(81).fill(0);
+            fillDiagonal(grid);
+            solveSudoku(grid);
+            solution = [...grid];
+            removeDigits(grid, 30);
+            puzzle = [...grid];
+        }
+
+        function fillDiagonal(grid) {
+            for (let i = 0; i < 9; i = i + 3) fillBox(grid, i, i);
+        }
+
+        function fillBox(grid, row, col) {
+            let num;
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    do { num = Math.floor(Math.random() * 9) + 1; } while (!isSafeBox(grid, row, col, num));
+                    grid[(row + i) * 9 + (col + j)] = num;
+                }
+            }
+        }
+
+        function isSafeBox(grid, rowStart, colStart, num) {
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    if (grid[(rowStart + i) * 9 + (colStart + j)] === num) return false;
+                }
+            }
+            return true;
+        }
+
+        function isSafe(grid, row, col, num) {
+            for (let x = 0; x < 9; x++) if (grid[row * 9 + x] === num) return false;
+            for (let x = 0; x < 9; x++) if (grid[x * 9 + col] === num) return false;
+            let startRow = row - row % 3, startCol = col - col % 3;
+            for (let i = 0; i < 3; i++)
+                for (let j = 0; j < 3; j++)
+                    if (grid[(startRow + i) * 9 + (startCol + j)] === num) return false;
+            return true;
+        }
+
+        function solveSudoku(grid) {
+            for (let i = 0; i < 81; i++) {
+                if (grid[i] === 0) {
+                    let row = Math.floor(i / 9);
+                    let col = i % 9;
+                    let nums = [1,2,3,4,5,6,7,8,9].sort(() => Math.random() - 0.5);
+                    for (let num of nums) {
+                        if (isSafe(grid, row, col, num)) {
+                            grid[i] = num;
+                            if (solveSudoku(grid)) return true;
+                            grid[i] = 0;
+                        }
+                    }
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function removeDigits(grid, count) {
+            while (count > 0) {
+                let cellId = Math.floor(Math.random() * 81);
+                if (grid[cellId] !== 0) {
+                    grid[cellId] = 0;
+                    count--;
+                }
+            }
+        }
+
+        // 啟動 API
+        updateData();
+        setInterval(updateData, 20000);
+
+    </script>
+</body>
+</html>
